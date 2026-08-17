@@ -1,0 +1,713 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model chats {
+  id                                                                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_proyecto                                                          String?              @db.Uuid
+  id_estudiante                                                        String               @db.Uuid
+  id_empresario                                                        String?              @db.Uuid
+  creado                                                               DateTime             @default(now()) @db.Timestamptz(6)
+  ultimo_mensaje                                                       DateTime?            @db.Timestamptz(6)
+  id_estudiante_destino                                                String?              @db.Uuid
+  perfiles_empresario                                                  perfiles_empresario? @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, map: "fk_chats_empresario")
+  perfiles_estudiante                                                  perfiles_estudiante  @relation("chats_origen", fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, map: "fk_chats_estudiante")
+  perfiles_estudiante_chats_id_estudiante_destinoToperfiles_estudiante perfiles_estudiante? @relation("chats_id_estudiante_destinoToperfiles_estudiante", fields: [id_estudiante_destino], references: [id_usuario], onDelete: Cascade, map: "fk_chats_estudiante_destino")
+  proyectos                                                            proyectos?           @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_chats_proyecto")
+  mensajes                                                             mensajes[]
+
+  @@unique([id_proyecto, id_estudiante, id_empresario], map: "unique_chat_proyecto_estudiante_empresario")
+  @@index([id_proyecto], map: "idx_chats_id_proyecto")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model conversaciones_ia {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_empresario       String              @db.Uuid
+  id_proyecto         String              @db.Uuid
+  historial           Json?
+  estado              String?             @db.VarChar(50)
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  perfiles_empresario perfiles_empresario @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, map: "fk_conversaciones_ia_empresario")
+  proyectos           proyectos           @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_conversaciones_ia_proyecto")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model entregables {
+  id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_proyecto           String              @db.Uuid
+  id_estudiante         String              @db.Uuid
+  tipo                  String?             @db.VarChar(100)
+  version               Int                 @default(1)
+  archivo_url           String
+  estado                String              @default("enviado") @db.VarChar(50)
+  creado                DateTime            @default(now()) @db.Timestamptz(6)
+  comentario_empresario String?
+  perfiles_estudiante   perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, map: "fk_entregables_estudiante")
+  proyectos             proyectos           @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_entregables_proyecto")
+
+  @@index([id_proyecto], map: "idx_entregables_id_proyecto")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model estudiantes_habilidades {
+  id_usuario          String              @db.Uuid
+  id_habilidad        BigInt
+  nivel               String?             @db.VarChar(50)
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, map: "fk_estudiantes_habilidades_estudiante")
+  habilidades         habilidades         @relation(fields: [id_habilidad], references: [id], onDelete: Cascade, map: "fk_estudiantes_habilidades_habilidad")
+
+  @@id([id_usuario, id_habilidad])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model evaluaciones {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_proyecto         String              @db.Uuid
+  id_estudiante       String              @db.Uuid
+  id_empresario       String              @db.Uuid
+  puntuacion          Int
+  comentario          String?
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  perfiles_empresario perfiles_empresario @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, map: "fk_evaluaciones_empresario")
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, map: "fk_evaluaciones_estudiante")
+  proyectos           proyectos           @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_evaluaciones_proyecto")
+
+  @@unique([id_proyecto, id_estudiante, id_empresario], map: "unique_evaluacion_estudiante_proyecto")
+  @@index([id_estudiante], map: "idx_evaluaciones_id_estudiante")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model habilidades {
+  id                      BigInt                    @id @default(autoincrement())
+  nombre                  String                    @db.VarChar(150)
+  categoria               String?                   @db.VarChar(100)
+  activa                  Boolean                   @default(true)
+  estudiantes_habilidades estudiantes_habilidades[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mejoras {
+  id               BigInt             @id @default(autoincrement())
+  codigo           String             @unique @db.VarChar(100)
+  nombre           String             @db.VarChar(150)
+  descripcion      String?
+  precio           Decimal            @default(0) @db.Decimal(10, 2)
+  moneda           String             @default("USD") @db.VarChar(10)
+  activa           Boolean            @default(true)
+  creado           DateTime           @default(now()) @db.Timestamptz(6)
+  actualizado      DateTime           @default(now()) @db.Timestamptz(6)
+  proyecto_mejoras proyecto_mejoras[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mensajes {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_chat      String   @db.Uuid
+  id_remitente String   @db.Uuid
+  contenido    String?
+  document_url String?
+  leido        Boolean  @default(false)
+  creado       DateTime @default(now()) @db.Timestamptz(6)
+  chats        chats    @relation(fields: [id_chat], references: [id], onDelete: Cascade, map: "fk_mensajes_chat")
+  usuarios     usuarios @relation(fields: [id_remitente], references: [id], onDelete: Cascade, map: "fk_mensajes_remitente")
+
+  @@index([creado], map: "idx_mensajes_creado")
+  @@index([id_chat], map: "idx_mensajes_id_chat")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notificaciones {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario String   @db.Uuid
+  tipo       String   @db.VarChar(100)
+  mensaje    String
+  leida      Boolean  @default(false)
+  creado     DateTime @default(now()) @db.Timestamptz(6)
+  usuarios   usuarios @relation(fields: [id_usuario], references: [id], onDelete: Cascade, map: "fk_notificaciones_usuario")
+
+  @@index([id_usuario], map: "idx_notificaciones_id_usuario")
+  @@index([leida], map: "idx_notificaciones_leida")
+}
+
+/// Solicitud de mensaje: un empresario pide contactar a un estudiante. El chat
+/// solo se habilita cuando el estudiante la acepta. Migración SQL en
+/// prisma/sql/add_solicitudes_mensaje.sql.
+model solicitudes_mensaje {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_empresario       String              @db.Uuid
+  id_estudiante       String              @db.Uuid
+  id_proyecto         String?             @db.Uuid
+  asunto              String              @db.VarChar(200)
+  mensaje             String
+  estado              String              @default("pendiente") @db.VarChar(20)
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  actualizado         DateTime            @default(now()) @db.Timestamptz(6)
+  iniciador           String              @default("empresario") @db.VarChar(50)
+  perfiles_empresario perfiles_empresario @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, map: "fk_solicitudes_empresario")
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, map: "fk_solicitudes_estudiante")
+  proyectos           proyectos?          @relation(fields: [id_proyecto], references: [id], map: "fk_solicitudes_proyecto")
+
+  @@index([id_estudiante], map: "idx_solicitudes_estudiante")
+  @@index([id_empresario], map: "idx_solicitudes_empresario")
+  @@index([estado], map: "idx_solicitudes_estado")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ofertas {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_proyecto         String              @db.Uuid
+  id_estudiante       String              @db.Uuid
+  propuesta           String
+  prototipo_url       String?
+  estado              String              @default("pendiente") @db.VarChar(50)
+  enviado             DateTime            @default(now()) @db.Timestamptz(6)
+  documentacion_url   String?
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, map: "fk_ofertas_estudiante")
+  proyectos           proyectos           @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_ofertas_proyecto")
+
+  @@unique([id_proyecto, id_estudiante], map: "unique_oferta_estudiante_proyecto")
+  @@index([estado], map: "idx_ofertas_estado")
+  @@index([id_estudiante], map: "idx_ofertas_id_estudiante")
+  @@index([id_proyecto], map: "idx_ofertas_id_proyecto")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model pending_verifications {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario String?   @db.Uuid
+  email      String    @unique(map: "pending_verifications_email_unique") @db.VarChar(255)
+  pending    Boolean   @default(true)
+  solicitado DateTime  @default(now()) @db.Timestamptz(6)
+  resuelto   DateTime? @db.Timestamptz(6)
+  tipo       String    @default("invitacion") @db.VarChar(20)
+  rol        String?   @db.VarChar(50)
+
+  @@index([id_usuario], map: "idx_pending_verifications_id_usuario")
+  @@index([pending], map: "idx_pending_verifications_pending")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model perfiles_empresario {
+  id_usuario            String                 @id @db.Uuid
+  tipo                  String?                @db.VarChar(100)
+  sector                String?                @db.VarChar(150)
+  descripcion           String?
+  nombre_empresa        String?                @db.VarChar(200)
+  numero_identificacion String?                @db.VarChar(100)
+  reputacion            Int                    @default(0)
+  preferencias          Json?
+  chats                 chats[]
+  conversaciones_ia     conversaciones_ia[]
+  cv_accesos            cv_accesos[]
+  evaluaciones          evaluaciones[]
+  evaluaciones_empresa  evaluaciones_empresa[]
+  usuarios              usuarios               @relation(fields: [id_usuario], references: [id], onDelete: Cascade, map: "fk_perfiles_empresario_usuario")
+  proyectos             proyectos[]
+  solicitudes_mensaje   solicitudes_mensaje[]
+  vacantes              vacantes[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model perfiles_estudiante {
+  id_usuario                                             String                    @id @db.Uuid
+  titulo_profesional                                     String?                   @db.VarChar(150)
+  estado_verificacion                                    String?                   @db.VarChar(50)
+  reputacion                                             Int                       @default(0)
+  total_calificaciones                                   Int                       @default(0)
+  descripcion                                            String?
+  document_url                                           String?
+  generacion_fwd                                         Int?
+  telefono                                               String?                   @db.VarChar(30)
+  modulo_completado                                      String?                   @db.VarChar(50)
+  sede                                                   String?                   @db.VarChar(100)
+  provincia                                              String?                   @db.VarChar(100)
+  canton                                                 String?                   @db.VarChar(100)
+  distrito                                               String?                   @db.VarChar(100)
+  preferencias                                           Json?
+  chats_iniciados                                        chats[]                   @relation("chats_origen")
+  chats_chats_id_estudiante_destinoToperfiles_estudiante chats[]                   @relation("chats_id_estudiante_destinoToperfiles_estudiante")
+  curriculums                                            curriculums?
+  entregables                                            entregables[]
+  estudiantes_habilidades                                estudiantes_habilidades[]
+  evaluaciones                                           evaluaciones[]
+  evaluaciones_empresa                                   evaluaciones_empresa[]
+  ofertas                                                ofertas[]
+  usuarios                                               usuarios                  @relation(fields: [id_usuario], references: [id], onDelete: Cascade, map: "fk_perfiles_estudiante_usuario")
+  portafolio_proyectos                                   portafolio_proyectos[]
+  postulaciones                                          postulaciones[]
+  solicitudes_mensaje                                    solicitudes_mensaje[]
+  cotizaciones                                           cotizaciones[]
+
+  @@index([reputacion], map: "idx_perfiles_estudiante_reputacion")
+}
+
+/// Proyectos de portafolio agregados manualmente por el estudiante.
+/// Migración SQL en prisma/sql/portafolio_proyectos.sql.
+model portafolio_proyectos {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario          String              @db.Uuid
+  titulo              String              @db.VarChar(200)
+  descripcion         String?
+  tecnologias         String?
+  fecha               DateTime?           @db.Date
+  repo_url            String?
+  demo_url            String?
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  es_publico          Boolean             @default(true)
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_portafolio_estudiante")
+
+  @@index([id_usuario], map: "idx_portafolio_id_usuario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model proyecto_mejoras {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_proyecto   String    @db.Uuid
+  id_mejora     BigInt
+  precio_pagado Decimal   @default(0) @db.Decimal(10, 2)
+  moneda        String    @default("USD") @db.VarChar(10)
+  seleccionado  DateTime  @default(now()) @db.Timestamptz(6)
+  mejoras       mejoras   @relation(fields: [id_mejora], references: [id], map: "fk_proyecto_mejoras_mejora")
+  proyectos     proyectos @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_proyecto_mejoras_proyecto")
+
+  @@unique([id_proyecto, id_mejora], map: "unique_proyecto_mejora")
+  @@index([id_proyecto], map: "idx_proyecto_mejoras_id_proyecto")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model proyectos {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_empresario         String                  @db.Uuid
+  titulo                String                  @db.VarChar(200)
+  descripcion           String
+  area_negocio          String?                 @db.VarChar(150)
+  usa_ia                Boolean                 @default(false)
+  plazo_dias            Int?
+  estado                String                  @default("borrador") @db.VarChar(50)
+  publicado             DateTime?               @db.Timestamptz(6)
+  cierre                DateTime?               @db.Timestamptz(6)
+  estado_previo         String?                 @db.VarChar(50)
+  motivo_estado         String?
+  embedding             Unsupported("vector")?
+  imagenes              String[]                @default([])
+  modalidad             String?                 @db.VarChar(20)
+  presupuesto_min       Decimal?                @db.Decimal(12, 2)
+  presupuesto_max       Decimal?                @db.Decimal(12, 2)
+  presupuesto_moneda    String                  @default("CRC") @db.VarChar(10)
+  negociable            Boolean                 @default(true)
+  chats                 chats[]
+  conversaciones_ia     conversaciones_ia[]
+  cv_accesos            cv_accesos[]
+  entregables           entregables[]
+  evaluaciones          evaluaciones[]
+  evaluaciones_empresa  evaluaciones_empresa[]
+  ofertas               ofertas[]
+  proyecto_mejoras      proyecto_mejoras[]
+  perfiles_empresario   perfiles_empresario     @relation(fields: [id_empresario], references: [id_usuario], map: "fk_proyectos_empresario")
+  proyectos_tecnologias proyectos_tecnologias[]
+  solicitudes_mensaje   solicitudes_mensaje[]
+  cotizaciones          cotizaciones[]
+
+  @@index([estado], map: "idx_proyectos_estado")
+  @@index([id_empresario], map: "idx_proyectos_id_empresario")
+  @@index([publicado], map: "idx_proyectos_publicado")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model proyectos_tecnologias {
+  id_proyecto   String      @db.Uuid
+  id_tecnologia BigInt
+  proyectos     proyectos   @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, map: "fk_proyectos_tecnologias_proyecto")
+  tecnologias   tecnologias @relation(fields: [id_tecnologia], references: [id], onDelete: Cascade, map: "fk_proyectos_tecnologias_tecnologia")
+
+  @@id([id_proyecto, id_tecnologia])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model roles {
+  id       BigInt     @id @default(autoincrement())
+  nombre   String     @unique @db.VarChar(100)
+  usuarios usuarios[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tecnologias {
+  id                    BigInt                  @id @default(autoincrement())
+  nombre                String                  @unique @db.VarChar(150)
+  activa                Boolean                 @default(true)
+  proyectos_tecnologias proyectos_tecnologias[]
+  vacantes_tecnologias  vacantes_tecnologias[]
+}
+
+/// Códigos OTP de recuperación de contraseña. El código se guarda hasheado (scrypt).
+/// Migración SQL en prisma/sql/password_resets.sql (aplicar en Supabase).
+model password_resets {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario  String   @db.Uuid
+  codigo_hash String
+  expira      DateTime @db.Timestamptz(6)
+  intentos    Int      @default(0)
+  verificado  Boolean  @default(false)
+  usado       Boolean  @default(false)
+  creado      DateTime @default(now()) @db.Timestamptz(6)
+  usuarios    usuarios @relation(fields: [id_usuario], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([id_usuario], map: "idx_password_resets_id_usuario")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model usuarios {
+  id                                        String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre                                    String                 @db.VarChar(150)
+  correo                                    String                 @unique @db.VarChar(255)
+  hash_contrasena                           String
+  image_url                                 String?
+  estado                                    String                 @default("activo") @db.VarChar(50)
+  id_rol                                    BigInt
+  fecha_nacimiento                          DateTime?              @db.Date
+  creado                                    DateTime               @default(now()) @db.Timestamptz(6)
+  segundo_apellido                          String?                @db.VarChar(150)
+  ultima_sesion                             DateTime?              @db.Timestamptz(6)
+  segundo_nombre                            String?                @db.VarChar(150)
+  edad                                      Int?                   @db.SmallInt
+  tipo_staff                                String?                @db.VarChar(50)
+  invitaciones_staff                        invitaciones_staff[]
+  mensajes                                  mensajes[]
+  noticias                                  noticias[]
+  noticias_comentarios                      noticias_comentarios[]
+  noticias_votos                            noticias_votos[]
+  notificaciones                            notificaciones[]
+  password_resets                           password_resets[]
+  perfiles_empresario                       perfiles_empresario?
+  perfiles_estudiante                       perfiles_estudiante?
+  registro_auditoria                        registro_auditoria[]
+  reportes_reportes_id_moderadorTousuarios  reportes[]             @relation("reportes_id_moderadorTousuarios")
+  reportes_reportes_id_reportanteTousuarios reportes[]             @relation("reportes_id_reportanteTousuarios")
+  suspensiones                              suspensiones[]
+  roles                                     roles                  @relation(fields: [id_rol], references: [id], map: "fk_usuarios_roles")
+
+  @@index([estado], map: "idx_usuarios_estado")
+  @@index([id_rol], map: "idx_usuarios_id_rol")
+}
+
+/// Evaluación del estudiante hacia la empresa al cerrar un proyecto.
+model evaluaciones_empresa {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_proyecto         String              @db.Uuid
+  id_estudiante       String              @db.Uuid
+  id_empresario       String              @db.Uuid
+  puntuacion          Int
+  comentario          String?
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  perfiles_empresario perfiles_empresario @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_ev_empresa_empresario")
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_ev_empresa_estudiante")
+  proyectos           proyectos           @relation(fields: [id_proyecto], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_ev_empresa_proyecto")
+
+  @@unique([id_proyecto, id_estudiante], map: "unique_ev_empresa_proyecto_estudiante")
+  @@index([id_empresario], map: "idx_ev_empresa_id_empresario")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model curriculums {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario          String              @unique @db.Uuid
+  file_name           String              @db.VarChar(255)
+  storage_path        String
+  file_size           BigInt
+  file_type           String              @db.VarChar(100)
+  es_publico          Boolean             @default(false)
+  subido              DateTime            @default(now()) @db.Timestamptz(6)
+  actualizado         DateTime            @default(now()) @db.Timestamptz(6)
+  ultimo_analisis     Json?
+  fecha_analisis      DateTime?           @db.Timestamptz(6)
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+  cv_accesos          cv_accesos[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model cv_accesos {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_curriculum       String              @db.Uuid
+  id_empresario       String              @db.Uuid
+  id_proyecto         String?             @db.Uuid
+  accion              String              @default("ver") @db.VarChar(20)
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  curriculums         curriculums         @relation(fields: [id_curriculum], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  perfiles_empresario perfiles_empresario @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction)
+  proyectos           proyectos?          @relation(fields: [id_proyecto], references: [id], onUpdate: NoAction)
+
+  @@index([id_curriculum], map: "idx_cv_accesos_curriculum")
+  @@index([id_empresario], map: "idx_cv_accesos_empresario")
+}
+
+model suspensiones {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_usuario   String   @db.Uuid
+  accion       String   @db.VarChar(20)
+  motivo       String?
+  id_admin     String   @db.Uuid
+  nombre_admin String   @db.VarChar(150)
+  creado       DateTime @default(now()) @db.Timestamptz(6)
+  usuarios     usuarios @relation(fields: [id_usuario], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model marketing_metricas {
+  id            String   @id @db.VarChar(100)
+  label         String   @db.VarChar(150)
+  value         Float
+  unit          String   @db.VarChar(10)
+  display_value String   @db.VarChar(50)
+  context       String
+  kind          String   @db.VarChar(50)
+  region        String   @db.VarChar(50)
+  source        Json
+  creado        DateTime @default(now()) @db.Timestamptz(6)
+  actualizado   DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model marketing_plataformas {
+  platform                 String   @id @db.VarChar(100)
+  audience_millions        Float
+  audience_label           String   @db.VarChar(50)
+  population_reach_percent Float
+  internet_reach_percent   Float?
+  adult_reach_percent      Float?
+  annual_growth_percent    Float?
+  note                     String
+  source                   Json
+  creado                   DateTime @default(now()) @db.Timestamptz(6)
+  actualizado              DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model marketing_tendencias {
+  id          String   @id @db.VarChar(100)
+  title       String   @db.VarChar(200)
+  value       String   @db.VarChar(50)
+  description String
+  source      Json
+  creado      DateTime @default(now()) @db.Timestamptz(6)
+  actualizado DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// Foro de noticias/tecnología. Estudiantes y empresarios publican noticias con
+/// texto, enlace (con preview Open Graph), imagen o video. Migración SQL en
+/// prisma/sql/add_noticias.sql.
+model noticias {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_autor       String                 @db.Uuid
+  titulo         String                 @db.VarChar(300)
+  texto          String?
+  enlace_url     String?
+  imagen_url     String?
+  video_url      String?
+  categoria      String?                @db.VarChar(80)
+  og_titulo      String?
+  og_descripcion String?
+  og_imagen      String?
+  og_sitio       String?                @db.VarChar(200)
+  estado         String                 @default("activa") @db.VarChar(20)
+  creado         DateTime               @default(now()) @db.Timestamptz(6)
+  actualizado    DateTime               @default(now()) @db.Timestamptz(6)
+  usuarios       usuarios               @relation(fields: [id_autor], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_noticias_autor")
+  comentarios    noticias_comentarios[]
+  votos          noticias_votos[]
+
+  @@index([creado], map: "idx_noticias_creado")
+  @@index([id_autor], map: "idx_noticias_id_autor")
+  @@index([estado], map: "idx_noticias_estado")
+}
+
+/// Un voto (upvote) por usuario y noticia. El conteo de votos se deriva de aquí.
+model noticias_votos {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_noticia String   @db.Uuid
+  id_usuario String   @db.Uuid
+  creado     DateTime @default(now()) @db.Timestamptz(6)
+  noticias   noticias @relation(fields: [id_noticia], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_noticias_votos_noticia")
+  usuarios   usuarios @relation(fields: [id_usuario], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_noticias_votos_usuario")
+
+  @@unique([id_noticia, id_usuario], map: "unique_noticia_voto")
+  @@index([id_noticia], map: "idx_noticias_votos_id_noticia")
+}
+
+/// Comentarios de una noticia. id_padre permite respuestas anidadas (un nivel).
+model noticias_comentarios {
+  id         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_noticia String                 @db.Uuid
+  id_autor   String                 @db.Uuid
+  id_padre   String?                @db.Uuid
+  texto      String
+  creado     DateTime               @default(now()) @db.Timestamptz(6)
+  usuarios   usuarios               @relation(fields: [id_autor], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_noticias_comentarios_autor")
+  noticias   noticias               @relation(fields: [id_noticia], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_noticias_comentarios_noticia")
+  padre      noticias_comentarios?  @relation("comentario_respuestas", fields: [id_padre], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_noticias_comentarios_padre")
+  respuestas noticias_comentarios[] @relation("comentario_respuestas")
+
+  @@index([id_noticia], map: "idx_noticias_comentarios_id_noticia")
+}
+
+/// Vacantes de empleo publicadas por empresas. Solo estado 'abierta' se muestra en
+/// el marketplace. Migración SQL en prisma/sql/add_vacantes.sql.
+model vacantes {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_empresario        String                 @db.Uuid
+  titulo               String                 @db.VarChar(200)
+  descripcion          String
+  area                 String?                @db.VarChar(150)
+  modalidad            String?                @db.VarChar(20)
+  tipo_empleo          String?                @db.VarChar(30)
+  nivel_experiencia    String?                @db.VarChar(30)
+  ubicacion            String?                @db.VarChar(200)
+  salario_min          Decimal?               @db.Decimal(12, 2)
+  salario_max          Decimal?               @db.Decimal(12, 2)
+  salario_moneda       String                 @default("CRC") @db.VarChar(10)
+  salario_periodo      String?                @db.VarChar(20)
+  salario_visible      Boolean                @default(true)
+  responsabilidades    String?
+  requisitos           String?
+  beneficios           String?
+  plazas               Int                    @default(1)
+  fecha_cierre         DateTime?              @db.Timestamptz(6)
+  estado               String                 @default("borrador") @db.VarChar(50)
+  publicado            DateTime?              @db.Timestamptz(6)
+  imagenes             String[]               @default([])
+  creado               DateTime               @default(now()) @db.Timestamptz(6)
+  actualizado          DateTime               @default(now()) @db.Timestamptz(6)
+  documentos           Json                   @default("[]")
+  postulaciones        postulaciones[]
+  perfiles_empresario  perfiles_empresario    @relation(fields: [id_empresario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_vacantes_empresario")
+  vacantes_tecnologias vacantes_tecnologias[]
+
+  @@index([estado], map: "idx_vacantes_estado")
+  @@index([id_empresario], map: "idx_vacantes_id_empresario")
+  @@index([publicado], map: "idx_vacantes_publicado")
+}
+
+/// Pivote de tecnologías/habilidades requeridas por una vacante.
+model vacantes_tecnologias {
+  id_vacante    String      @db.Uuid
+  id_tecnologia BigInt
+  tecnologias   tecnologias @relation(fields: [id_tecnologia], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_vacantes_tecnologias_tecnologia")
+  vacantes      vacantes    @relation(fields: [id_vacante], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_vacantes_tecnologias_vacante")
+
+  @@id([id_vacante, id_tecnologia], map: "pk_vacantes_tecnologias")
+}
+
+/// Postulación de un estudiante a una vacante. Estados: pendiente, en_revision,
+/// aceptado, rechazado, retirada. Única por (vacante, estudiante).
+model postulaciones {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_vacante          String              @db.Uuid
+  id_estudiante       String              @db.Uuid
+  mensaje             String
+  cv_url              String?
+  estado              String              @default("pendiente") @db.VarChar(50)
+  creado              DateTime            @default(now()) @db.Timestamptz(6)
+  actualizado         DateTime            @default(now()) @db.Timestamptz(6)
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "fk_postulaciones_estudiante")
+  vacantes            vacantes            @relation(fields: [id_vacante], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_postulaciones_vacante")
+  cotizaciones        cotizaciones[]
+
+  @@unique([id_vacante, id_estudiante], map: "unique_postulacion_vacante_estudiante")
+  @@index([id_vacante], map: "idx_postulaciones_id_vacante")
+  @@index([id_estudiante], map: "idx_postulaciones_id_estudiante")
+  @@index([estado], map: "idx_postulaciones_estado")
+}
+
+model categorias_negocio {
+  id     BigInt  @id @default(autoincrement())
+  nombre String  @unique @db.VarChar(150)
+  activa Boolean @default(true)
+}
+
+model invitaciones_staff {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email      String    @unique @db.VarChar(255)
+  tipo_staff String    @db.VarChar(50)
+  pending    Boolean   @default(true)
+  solicitado DateTime  @default(now()) @db.Timestamptz(6)
+  resuelto   DateTime? @db.Timestamptz(6)
+  id_usuario String?   @db.Uuid
+  usuarios   usuarios? @relation(fields: [id_usuario], references: [id], onUpdate: NoAction)
+
+  @@index([pending], map: "idx_invitaciones_staff_pending")
+}
+
+model registro_auditoria {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_staff      String   @db.Uuid
+  nombre_staff  String   @db.VarChar(150)
+  accion        String   @db.VarChar(100)
+  detalles      Json?
+  justificacion String?
+  creado        DateTime @default(now()) @db.Timestamptz(6)
+  usuarios      usuarios @relation(fields: [id_staff], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([creado], map: "idx_auditoria_creado")
+  @@index([id_staff], map: "idx_auditoria_staff")
+}
+
+model reportes {
+  id                                        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_reportante                             String    @db.Uuid
+  tipo_contenido                            String    @db.VarChar(50)
+  id_contenido                              String    @db.Uuid
+  motivo                                    String
+  estado                                    String    @default("pendiente") @db.VarChar(50)
+  id_moderador                              String?   @db.Uuid
+  resolucion                                String?
+  creado                                    DateTime  @default(now()) @db.Timestamptz(6)
+  actualizado                               DateTime  @default(now()) @db.Timestamptz(6)
+  usuarios_reportes_id_moderadorTousuarios  usuarios? @relation("reportes_id_moderadorTousuarios", fields: [id_moderador], references: [id], onUpdate: NoAction)
+  usuarios_reportes_id_reportanteTousuarios usuarios  @relation("reportes_id_reportanteTousuarios", fields: [id_reportante], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tipo_contenido, id_contenido], map: "idx_reportes_contenido")
+  @@index([estado], map: "idx_reportes_estado")
+}
+
+model cotizaciones {
+  id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_estudiante         String              @db.Uuid
+  nombre_proyecto       String              @db.VarChar(200)
+  descripcion           String?             @db.Text
+  duracion_semanas      Float
+  horas_estimadas       Float
+  complejidad           String              @db.VarChar(20) // baja, media, alta
+  stack                 String[]            // Herramientas requeridas
+  funcionalidades       Json                // Desglose de funcionalidades (array de { nombre: string, horas: number })
+  tarifa_base_hora      Decimal             @db.Decimal(10, 2)
+  modalidad             String              @db.VarChar(20) // remoto, hibrido, presencial
+  iva                   Boolean             @default(false)
+  rango_min             Decimal             @db.Decimal(12, 2)
+  rango_estimado        Decimal             @db.Decimal(12, 2)
+  rango_max             Decimal             @db.Decimal(12, 2)
+  moneda                String              @default("USD") @db.VarChar(10) // CRC, USD
+  desglose              Json                // Desglose matemático detallado del cálculo
+  explicacion_ia        String?             @db.Text
+  creado                DateTime            @default(now()) @db.Timestamptz(6)
+  actualizado           DateTime            @default(now()) @db.Timestamptz(6)
+  id_proyecto           String?             @db.Uuid
+  id_postulacion        String?             @db.Uuid
+
+  perfiles_estudiante perfiles_estudiante @relation(fields: [id_estudiante], references: [id_usuario], onDelete: Cascade, map: "fk_cotizaciones_estudiante")
+  proyectos           proyectos?          @relation(fields: [id_proyecto], references: [id], onDelete: SetNull, map: "fk_cotizaciones_proyecto")
+  postulaciones       postulaciones?      @relation(fields: [id_postulacion], references: [id], onDelete: SetNull, map: "fk_cotizaciones_postulacion")
+
+  @@index([id_estudiante], map: "idx_cotizaciones_estudiante")
+  @@index([id_proyecto], map: "idx_cotizaciones_proyecto")
+  @@index([id_postulacion], map: "idx_cotizaciones_postulacion")
+}
+
